@@ -1,6 +1,7 @@
 share_examples_for 'A DataObjects Adapter' do
   before :all do
-    raise '+@adapter+ should be defined in before block' unless instance_variable_get('@adapter')
+    raise '+#adapter+ should be defined in a let block' unless respond_to?(:adapter)
+    raise '+#repository+ should be defined in a let block' unless respond_to?(:repository)
 
     @log = StringIO.new
 
@@ -8,14 +9,15 @@ share_examples_for 'A DataObjects Adapter' do
     DataMapper.logger = DataMapper::Logger.new(@log, :debug)
 
     # set up the adapter after switching the logger so queries can be captured
-    @adapter = DataMapper.setup(@adapter.name, @adapter.options)
+    # FIXME: dirty way to update the value of a let block rspec-2 has better options here?
+    @assignments[:adapter] = DataMapper.setup(adapter.name, adapter.options)
 
     @jruby = !!(RUBY_PLATFORM =~ /java/)
 
-    @postgres   = defined?(DataMapper::Adapters::PostgresAdapter)  && @adapter.kind_of?(DataMapper::Adapters::PostgresAdapter)
-    @mysql      = defined?(DataMapper::Adapters::MysqlAdapter)     && @adapter.kind_of?(DataMapper::Adapters::MysqlAdapter)
-    @sql_server = defined?(DataMapper::Adapters::SqlserverAdapter) && @adapter.kind_of?(DataMapper::Adapters::SqlserverAdapter)
-    @oracle     = defined?(DataMapper::Adapters::OracleAdapter)    && @adapter.kind_of?(DataMapper::Adapters::OracleAdapter)
+    @postgres   = defined?(DataMapper::Adapters::PostgresAdapter)  && adapter.kind_of?(DataMapper::Adapters::PostgresAdapter)
+    @mysql      = defined?(DataMapper::Adapters::MysqlAdapter)     && adapter.kind_of?(DataMapper::Adapters::MysqlAdapter)
+    @sql_server = defined?(DataMapper::Adapters::SqlserverAdapter) && adapter.kind_of?(DataMapper::Adapters::SqlserverAdapter)
+    @oracle     = defined?(DataMapper::Adapters::OracleAdapter)    && adapter.kind_of?(DataMapper::Adapters::OracleAdapter)
   end
 
   after :all do
@@ -37,11 +39,11 @@ share_examples_for 'A DataObjects Adapter' do
   end
 
   def supports_default_values?
-    @adapter.send(:supports_default_values?)
+    adapter.send(:supports_default_values?)
   end
 
   def supports_returning?
-    @adapter.send(:supports_returning?)
+    adapter.send(:supports_returning?)
   end
 
   describe '#create' do
@@ -125,7 +127,7 @@ share_examples_for 'A DataObjects Adapter' do
 
     describe 'when one field specified in SELECT statement' do
       before :all do
-        @return = @adapter.select('SELECT name FROM articles')
+        @return = adapter.select('SELECT name FROM articles')
       end
 
       it 'should return an Array' do
@@ -143,7 +145,7 @@ share_examples_for 'A DataObjects Adapter' do
 
     describe 'when more than one field specified in SELECT statement' do
       before :all do
-        @return = @adapter.select('SELECT name, author FROM articles')
+        @return = adapter.select('SELECT name, author FROM articles')
       end
 
       it 'should return an Array' do
@@ -179,7 +181,7 @@ share_examples_for 'A DataObjects Adapter' do
     end
 
     before :all do
-      @result = @adapter.execute('INSERT INTO articles (name, author) VALUES(?, ?)', 'Learning DataMapper', 'Dan Kubb')
+      @result = adapter.execute('INSERT INTO articles (name, author) VALUES(?, ?)', 'Learning DataMapper', 'Dan Kubb')
     end
 
     it 'should return a DataObjects::Result' do
@@ -240,9 +242,9 @@ share_examples_for 'A DataObjects Adapter' do
         @article_model.create(:name => 'Test', :description => 'Description').should be_saved
         @article_model.create(:name => 'NoDescription').should be_saved
 
-        @query = DataMapper::Query.new(@repository, @article_model, :conditions => [ 'description IS NOT NULL' ])
+        @query = DataMapper::Query.new(repository, @article_model, :conditions => [ 'description IS NOT NULL' ])
 
-        @return = @adapter.read(@query)
+        @return = adapter.read(@query)
       end
 
       it 'should return an Array of Hashes' do
@@ -261,12 +263,12 @@ share_examples_for 'A DataObjects Adapter' do
       before :all do
         @article_model.create(:name => 'Test').should be_saved
 
-        @query = DataMapper::Query.new(@repository, @article_model, :conditions => [ 'name IS NOT NULL', nil ])
+        @query = DataMapper::Query.new(repository, @article_model, :conditions => [ 'name IS NOT NULL', nil ])
       end
 
       it 'should raise an error' do
         lambda {
-          @adapter.read(@query)
+          adapter.read(@query)
         }.should raise_error(ArgumentError, 'Binding mismatch: 1 for 0')
       end
     end
@@ -279,7 +281,7 @@ share_examples_for 'A DataObjects Adapter' do
           end
 
           @parents = @article_model.all
-          @query   = DataMapper::Query.new(@repository, @article_model, :parent => @parents)
+          @query   = DataMapper::Query.new(repository, @article_model, :parent => @parents)
 
           @expected = @article_model.all[1, 4].map { |article| article.attributes(:property) }
         end
@@ -287,7 +289,7 @@ share_examples_for 'A DataObjects Adapter' do
         describe 'that is not loaded' do
           before :all do
             reset_log
-            @return = @adapter.read(@query)
+            @return = adapter.read(@query)
           end
 
           it 'should return an Array of Hashes' do
@@ -313,7 +315,7 @@ share_examples_for 'A DataObjects Adapter' do
 
           before :all do
             reset_log
-            @return = @adapter.read(@query)
+            @return = adapter.read(@query)
           end
 
           it 'should return an Array of Hashes' do
@@ -338,7 +340,7 @@ share_examples_for 'A DataObjects Adapter' do
           end
 
           @parents = @article_model.all
-          @query   = DataMapper::Query.new(@repository, @article_model, :parent.not => @parents)
+          @query   = DataMapper::Query.new(repository, @article_model, :parent.not => @parents)
 
           @expected = []
         end
@@ -346,7 +348,7 @@ share_examples_for 'A DataObjects Adapter' do
         describe 'that is not loaded' do
           before :all do
             reset_log
-            @return = @adapter.read(@query)
+            @return = adapter.read(@query)
           end
 
           it 'should return an Array of Hashes' do
@@ -372,7 +374,7 @@ share_examples_for 'A DataObjects Adapter' do
 
           before :all do
             reset_log
-            @return = @adapter.read(@query)
+            @return = adapter.read(@query)
           end
 
           it 'should return an Array of Hashes' do
